@@ -1,0 +1,66 @@
+name: Update Kopaonik status
+on:
+  push: {branches: [main], paths: [.github/workflows/update.yml]}
+  schedule: [{cron: "7,37 5-20 * * *"}] # UTC, so 06:07 to 21:37 in Serbia
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the resort page
+        shell: python
+        run: |
+          import json, os, re, html, urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          URL = "https://www.skijalistasrbije.rs/sr/prohodnost-staza-i-rad-zicara-kopaonik"
+          LIFTS = {"sunčana dolina": "1", "malo jezero": "2", "krst": "3", "pančićev vrh": "4", "treska": "5", "duboka 1": "6",
+              "karaman greben": "7", "mali karaman": "8", "mali karaman a": "8a", "marine vode": "9", "marine vode a": "9a", "karaman": "10",
+              "jaram": "11", "gobelja relej": "12", "gobelja": "13", "kneževske bare": "14", "brzeće-mali karaman": "15", "gvozdac": "19",
+              "duboka 2": "20", "krčmar bmw": "21", "mašinac": "22", "vučak 2": "24"}
+          RUNS = "1 1a 1b 1c 2 3 3a 4 4a 4b 4c 4d 4e 5 5a 6 6a 6b 6c 7 7a 7b 7c 8 8a 9 9a 10 11 12 12a 13 13a 13b 13c 13d 13e 13f 14 15 15a 19 19a 19b 19c 20 21 21a 22 24".split()
+          CYR = dict(zip("абвгдђежзијклљмнњопрстћуфхцчџш", "a b v g d đ e ž z i j k l lj m n nj o p r s t ć u f h c č dž š".split()))
+          def clean(cell):  # plain lower-case Latin text
+              text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", cell))).strip().lower().replace("–", "-")
+              return re.sub(r" ?- ?", "-", "".join(CYR.get(c, c) for c in text))
+          def read(page):
+              lifts, runs, road = {}, {}, None
+              for table in re.findall(r"<table.*?</table>", page, re.S | re.I):
+                  rows = [[clean(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S | re.I)] for r in re.findall(r"<tr.*?</tr>", table, re.S | re.I)]
+                  head = rows[0] if rows and rows[0] else [""]
+                  for row in rows[1:]:
+                      if len(row) < 5 or row[-2] not in ("da", "ne"): continue
+                      state = (row[-2] == "da", row[-1])  # open?, last change
+                      mark = re.match(r"\d+[a-f]?", row[1])
+                      if head[0].startswith("instalacija") and row[0] in LIFTS: lifts[LIFTS[row[0]]] = state
+                      elif head[0].startswith("ski staza") and mark and mark[0] in RUNS: runs[mark[0]] = state
+                      elif head[0].startswith("ski put") and row[0].startswith("putnik"): road = state[0]
+              if len(lifts) < 20 or len(runs) < 45: raise ValueError(f"found only {len(lifts)} lifts and {len(runs)} runs")
+              return lifts, runs, road
+          try:
+              ask = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (compatible; personal Kopaonik map, 1 request per 30 min)"})
+              lifts, runs, road = read(urllib.request.urlopen(ask, timeout=40).read().decode("utf-8", "replace"))
+              now = datetime.now(ZoneInfo("Europe/Belgrade")); day, clock = f"{now:%Y-%m-%d}", f"{now:%H:%M}"
+              old = json.load(open("status.json", encoding="utf-8"))["days"] if os.path.exists("status.json") else []
+              note = ", before the 08:30 start. Wind or grooming can still change it." if clock < "08:30" else ". Wind can still change it." if clock < "16:00" else ", after the day hours."
+              changed = {k + i: w.split()[-1] for k, group in (("l", lifts), ("r", runs)) for i, (_, w) in group.items() if w.startswith(f"{now:%d.%m.}")}
+              today = {"date": day, "label": f"{now:%a} {now.day}", "asOf": clock, "note": f"Resort page at {clock}{note}", "changed": changed,
+                  "openRuns": [i for i in RUNS if runs.get(i, (0,))[0]], "unknownRuns": [i for i in RUNS if i not in runs],
+                  "openLifts": [i for i in LIFTS.values() if lifts.get(i, (0,))[0]], "unknownLifts": [i for i in LIFTS.values() if i not in lifts]}
+              past = [{k: v for k, v in d.items() if k not in ("asOf", "note", "changed")} for d in old if d["date"] < day][-3:]
+              poi = {} if road is None else {"putnik": f" The ski road from the hotel to Sunčana dolina is listed as {'open' if road else 'closed'}."}
+              json.dump({"read": f"{now.day} {now:%b %Y}, {clock}", "days": past + [today], "poiNotes": poi}, open("status.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+              if os.path.exists("last-error.txt"): os.remove("last-error.txt")
+              print(clock, len(today["openRuns"]), "runs and", len(today["openLifts"]), "lifts open")
+          except Exception as error:  # keep the last good status
+              open("last-error.txt", "w").write(f"{type(error).__name__}: {error}\n"); print("::warning::Not updated:", error)
+      - name: Save
+        run: |
+          git add -A && git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Update status" && git push -q
