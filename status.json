@@ -1,5 +1,5 @@
 {
- "read": "30 Dec 2026, 13:42",
+ "read": "30 Dec 2026, 21:10",
  "days": [
   {
    "date": "2026-12-29",
@@ -47,9 +47,14 @@
   {
    "date": "2026-12-30",
    "label": "Wed 30",
-   "asOf": "13:42",
-   "note": "Resort page at 13:42. Wind can still change it.",
-   "changed": {},
+   "asOf": "21:10",
+   "note": "Resort page at 21:10, after the day hours.",
+   "changed": {
+    "l5": "17:52",
+    "l8a": "17:52",
+    "l9": "17:51",
+    "l11": "17:52"
+   },
    "openRuns": [
     "1",
     "2",
