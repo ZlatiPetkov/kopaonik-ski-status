@@ -1,5 +1,5 @@
 {
- "read": "30 Dec 2026, 21:10",
+ "read": "31 Dec 2026, 02:16",
  "days": [
   {
    "date": "2026-12-29",
@@ -47,14 +47,52 @@
   {
    "date": "2026-12-30",
    "label": "Wed 30",
-   "asOf": "21:10",
-   "note": "Resort page at 21:10, after the day hours.",
-   "changed": {
-    "l5": "17:52",
-    "l8a": "17:52",
-    "l9": "17:51",
-    "l11": "17:52"
-   },
+   "openRuns": [
+    "1",
+    "2",
+    "3",
+    "3a",
+    "4b",
+    "6",
+    "6a",
+    "7",
+    "7a",
+    "7b",
+    "7c",
+    "8",
+    "8a",
+    "9",
+    "9a",
+    "10",
+    "14",
+    "22"
+   ],
+   "unknownRuns": [
+    "24"
+   ],
+   "openLifts": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "6",
+    "7",
+    "8",
+    "9a",
+    "10",
+    "15",
+    "20",
+    "22",
+    "24"
+   ],
+   "unknownLifts": []
+  },
+  {
+   "date": "2026-12-31",
+   "label": "Thu 31",
+   "asOf": "02:16",
+   "note": "Resort page at 02:16, before the 08:30 start. Wind or grooming can still change it.",
+   "changed": {},
    "openRuns": [
     "1",
     "2",
